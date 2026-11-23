@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.ImageDecoder
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,11 +79,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Green = Color(0xFF17472F)
-private val Sand = Color(0xFFFFF7E7)
-private val Gold = Color(0xFFFFC641)
-private val Ink = Color(0xFF20281E)
-private val Paper = Color(0xFFFFFDFC)
+internal val Green = Color(0xFF17472F)
+internal val Sand = Color(0xFFFFF7E7)
+internal val Gold = Color(0xFFFFC641)
+internal val Ink = Color(0xFF20281E)
+internal val Paper = Color(0xFFFFFDFC)
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<ReportViewModel>()
@@ -96,18 +98,60 @@ class MainActivity : ComponentActivity() {
                     background = Sand, surface = Sand, onSurface = Ink,
                     surfaceVariant = Color(0xFFF2E8D2),
                 )
-            ) { ReportScreen(model) }
+            ) { TrailQuest(model) }
+        }
+    }
+}
+
+private enum class QuestScreen { REPORT, TRAIL, STATION }
+
+@Composable
+private fun TrailQuest(model: ReportViewModel) {
+    var screen by rememberSaveable { mutableStateOf(QuestScreen.REPORT) }
+    var rehearsal by rememberSaveable { mutableStateOf(false) }
+    var stationSource by rememberSaveable { mutableStateOf(StationSource.QR) }
+    val screenState = rememberSaveableStateHolder()
+    BackHandler(enabled = screen != QuestScreen.REPORT) {
+        screen = if (screen == QuestScreen.STATION) QuestScreen.TRAIL else QuestScreen.REPORT
+    }
+    screenState.SaveableStateProvider(screen.name) {
+        when (screen) {
+            QuestScreen.REPORT -> ReportScreen(
+                model = model,
+                rehearsal = rehearsal,
+                onRehearsalChange = {
+                    rehearsal = it
+                    if (!it) model.disableRehearsal()
+                },
+                onFindStation = { screen = QuestScreen.TRAIL },
+            )
+            QuestScreen.TRAIL -> FindStationScreen(
+                rehearsal = rehearsal,
+                onBack = { screen = QuestScreen.REPORT },
+                onStation = {
+                    stationSource = it
+                    screen = QuestScreen.STATION
+                },
+            )
+            QuestScreen.STATION -> StationInstructions(
+                source = stationSource,
+                onBack = { screen = QuestScreen.TRAIL },
+            )
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReportScreen(model: ReportViewModel) {
+private fun ReportScreen(
+    model: ReportViewModel,
+    rehearsal: Boolean,
+    onRehearsalChange: (Boolean) -> Unit,
+    onFindStation: () -> Unit,
+) {
     val context = LocalContext.current
     val draft = model.draft
     val latest by model.latest.collectAsStateWithLifecycle()
-    var rehearsal by rememberSaveable { mutableStateOf(false) }
     var cameraOpen by rememberSaveable { mutableStateOf(false) }
     fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -133,7 +177,13 @@ private fun ReportScreen(model: ReportViewModel) {
                 .padding(horizontal = 22.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
-            Text("GOLDEN PHOENIX 61064", color = Green, style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "GOLDEN PHOENIX 61064", modifier = Modifier.weight(1f),
+                    color = Green, style = MaterialTheme.typography.labelLarge,
+                )
+                TextButton(onClick = onFindStation) { Text("Trail") }
+            }
             Text(
                 "Report a sighting", color = Green,
                 style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
@@ -147,10 +197,7 @@ private fun ReportScreen(model: ReportViewModel) {
                 Switch(
                     checked = rehearsal,
                     modifier = Modifier.semantics { contentDescription = "Rehearsal mode" },
-                    onCheckedChange = {
-                        rehearsal = it
-                        if (!it) model.disableRehearsal()
-                    },
+                    onCheckedChange = onRehearsalChange,
                     enabled = !model.saving,
                 )
             }
@@ -218,6 +265,9 @@ private fun ReportScreen(model: ReportViewModel) {
             }
             latest?.let { sighting ->
                 SavedSighting(sighting, sighting.photoName?.let(model::savedPhoto))
+                OutlinedButton(onClick = onFindStation, modifier = Modifier.fillMaxWidth()) {
+                    Text("Find the station")
+                }
             }
         }
     }
