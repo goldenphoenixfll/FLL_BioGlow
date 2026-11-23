@@ -78,6 +78,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
 internal val Green = Color(0xFF17472F)
 internal val Sand = Color(0xFFFFF7E7)
@@ -103,16 +104,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class QuestScreen { REPORT, TRAIL, STATION }
+private enum class QuestScreen { REPORT, TRAIL, STATION, REVIEW }
 
 @Composable
 private fun TrailQuest(model: ReportViewModel) {
     var screen by rememberSaveable { mutableStateOf(QuestScreen.REPORT) }
     var rehearsal by rememberSaveable { mutableStateOf(false) }
     var stationSource by rememberSaveable { mutableStateOf(StationSource.QR) }
+    var checkInId by rememberSaveable { mutableStateOf("") }
+    var trailSightingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var reviewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var reviewFromStation by rememberSaveable { mutableStateOf(false) }
     val screenState = rememberSaveableStateHolder()
+
+    fun backFromReview() {
+        model.clearReviewError()
+        if (reviewId != null) reviewId = null
+        else screen = if (reviewFromStation) QuestScreen.STATION else QuestScreen.REPORT
+    }
+
     BackHandler(enabled = screen != QuestScreen.REPORT) {
-        screen = if (screen == QuestScreen.STATION) QuestScreen.TRAIL else QuestScreen.REPORT
+        when (screen) {
+            QuestScreen.STATION -> screen = QuestScreen.TRAIL
+            QuestScreen.REVIEW -> backFromReview()
+            else -> screen = QuestScreen.REPORT
+        }
     }
     screenState.SaveableStateProvider(screen.name) {
         when (screen) {
@@ -123,19 +139,43 @@ private fun TrailQuest(model: ReportViewModel) {
                     rehearsal = it
                     if (!it) model.disableRehearsal()
                 },
-                onFindStation = { screen = QuestScreen.TRAIL },
+                onFindStation = {
+                    trailSightingId = it
+                    screen = QuestScreen.TRAIL
+                },
+                onReview = {
+                    reviewFromStation = false
+                    reviewId = null
+                    screen = QuestScreen.REVIEW
+                },
             )
             QuestScreen.TRAIL -> FindStationScreen(
                 rehearsal = rehearsal,
                 onBack = { screen = QuestScreen.REPORT },
                 onStation = {
                     stationSource = it
+                    checkInId = UUID.randomUUID().toString()
                     screen = QuestScreen.STATION
                 },
             )
             QuestScreen.STATION -> StationInstructions(
+                model = model,
                 source = stationSource,
+                checkInId = checkInId,
+                sightingId = trailSightingId,
                 onBack = { screen = QuestScreen.TRAIL },
+                onReview = {
+                    reviewFromStation = true
+                    reviewId = null
+                    screen = QuestScreen.REVIEW
+                },
+            )
+            QuestScreen.REVIEW -> RangerReview(
+                model = model,
+                selectedId = reviewId,
+                onSelect = { reviewId = it },
+                onBack = ::backFromReview,
+                backLabel = if (reviewFromStation) "Back to station" else "Back to report",
             )
         }
     }
@@ -147,7 +187,8 @@ private fun ReportScreen(
     model: ReportViewModel,
     rehearsal: Boolean,
     onRehearsalChange: (Boolean) -> Unit,
-    onFindStation: () -> Unit,
+    onFindStation: (String?) -> Unit,
+    onReview: () -> Unit,
 ) {
     val context = LocalContext.current
     val draft = model.draft
@@ -182,7 +223,8 @@ private fun ReportScreen(
                     "GOLDEN PHOENIX 61064", modifier = Modifier.weight(1f),
                     color = Green, style = MaterialTheme.typography.labelLarge,
                 )
-                TextButton(onClick = onFindStation) { Text("Trail") }
+                TextButton(onClick = { onFindStation(null) }) { Text("Trail") }
+                TextButton(onClick = onReview) { Text("Review") }
             }
             Text(
                 "Report a sighting", color = Green,
@@ -265,7 +307,7 @@ private fun ReportScreen(
             }
             latest?.let { sighting ->
                 SavedSighting(sighting, sighting.photoName?.let(model::savedPhoto))
-                OutlinedButton(onClick = onFindStation, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { onFindStation(sighting.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Find the station")
                 }
             }
@@ -281,7 +323,7 @@ private fun ReportScreen(
 }
 
 @Composable
-private fun PhotoPreview(file: File?, sample: Boolean) {
+internal fun PhotoPreview(file: File?, sample: Boolean) {
     var image by remember(file) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(file) {
         image = file?.let {
@@ -308,18 +350,21 @@ private fun SavedSighting(sighting: Sighting, photo: File?) {
     Card(colors = CardDefaults.cardColors(containerColor = Paper)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("Latest saved sighting", style = MaterialTheme.typography.titleMedium, color = Green)
-            Text("Possible stinknet · Pending review")
+            Text("Possible stinknet · ${ReviewStatus.labelFor(sighting.status)}")
             Text(if (sighting.photoSource == "SAMPLE") "Sample image" else "Camera photo")
             Text(locationLine(sighting.latitude, sighting.longitude, sighting.accuracyMeters, sighting.locationSource))
-            Text(DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a")
-                .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(sighting.createdAt)))
+            Text(formatTimestamp(sighting.createdAt))
             if (sighting.note.isNotEmpty()) Text(sighting.note)
             PhotoPreview(photo, sighting.photoSource == "SAMPLE")
         }
     }
 }
 
-private fun locationLine(lat: Double, lon: Double, accuracy: Float?, source: String): String {
+internal fun formatTimestamp(epochMillis: Long): String =
+    DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a")
+        .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
+
+internal fun locationLine(lat: Double, lon: Double, accuracy: Float?, source: String): String {
     val label = if (source == "DEMO") "Demo location" else "Device location"
     val coords = String.format(Locale.US, "%.5f, %.5f", lat, lon)
     val precision = if (accuracy == null) "" else " · ±${accuracy.toInt()} m"

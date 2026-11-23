@@ -1,6 +1,6 @@
 # Stinknet Trail Quest
 
-Golden Phoenix 61064 · Android milestone 2 · Find the station
+Golden Phoenix 61064 · Android demo · Report, clean, and review
 
 Open this folder in Android Studio using JDK 21 and Android SDK 36. Select the
 existing **Medium Phone API 36.0** emulator and run the **app** configuration.
@@ -21,7 +21,7 @@ Gradle resolves the first build's dependencies from Google Maven and Maven Centr
 
 The device stores reports and camera photos locally. The sample image is an
 illustration. **Possible stinknet** is a report category chosen for this app.
-The pending report remains available under **Latest saved sighting**.
+The most recent report remains available under **Latest saved sighting**.
 
 ## Find and check in at the demo station
 
@@ -31,20 +31,22 @@ The pending report remains available under **Latest saved sighting**.
 4. Verify **Clean your boots** opens with **Station QR scanned**. Try an unrelated QR code to verify that it is rejected and **Retry** returns to scanning.
 5. For the camera-free path, enable **Rehearsal mode** on the report screen, then choose **Use demo station** on the trail screen. The resulting instructions show **Demo station · Rehearsal**.
 
-This milestone ends at station instructions. Cleaning-event logging and ranger review are follow-on features.
+6. Brush both soles over the tray and tap **I cleaned my boots**. Confirm the screen shows **Cleaning recorded · Self-reported**. Returning from review to the same check-in retains the receipt. A new scan or demo station selection starts a new check-in.
+7. Choose **Open ranger review**, tap the original sighting, and verify the photo, coordinates, and source labels. Choose **Verify sighting** or **Needs follow-up**. Return to the list to see the updated badge. Reopen the app and select **Review** to confirm that the decision persists.
+
+The top-level **Trail** action supports cleaning without a sighting. Opening the trail from **Find the station** on a saved sighting associates its ID with the cleaning. Both flows work locally. Use airplane mode and Rehearsal mode to practice without camera or location permissions.
 
 ## Build and run the instrumented check
 
 ```sh
-./gradlew :app:assembleDebug :app:lintDebug
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
 The instrumentation test exercises required inputs, saves a uniquely labeled
-rehearsal report, checks it after activity recreation, and exercises the trail
-and rehearsal station handoff.
+rehearsal report, records a cleaning, and changes the review decision.
+The installable debug APK is built at `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Verification status
-
-The maintainer verified the report screen on the Android emulator. Use the
-steps above to exercise the new station and QR paths.
+To install the APK on an attached emulator or developer-enabled Android device,
+run `adb install -r app/build/outputs/apk/debug/app-debug.apk` and open
+**Stinknet Trail Quest** from the launcher.

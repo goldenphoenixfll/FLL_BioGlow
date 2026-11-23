@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,13 +43,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal object DemoBootBrush {
+    const val id = "gp-demo-01"
     const val name = "Demo Boot Brush"
-    const val payload = "stinknetquest:station:gp-demo-01"
+    const val payload = "stinknetquest:station:$id"
 }
 
-internal enum class StationSource { QR, REHEARSAL }
+internal enum class StationSource { QR, DEMO }
 
 @Composable
 internal fun FindStationScreen(
@@ -101,7 +104,7 @@ internal fun FindStationScreen(
         }
         if (rehearsal) {
             OutlinedButton(
-                onClick = { onStation(StationSource.REHEARSAL) },
+                onClick = { onStation(StationSource.DEMO) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Use demo station") }
         }
@@ -119,7 +122,16 @@ internal fun FindStationScreen(
 }
 
 @Composable
-internal fun StationInstructions(source: StationSource, onBack: () -> Unit) {
+internal fun StationInstructions(
+    model: ReportViewModel,
+    source: StationSource,
+    checkInId: String,
+    sightingId: String?,
+    onBack: () -> Unit,
+    onReview: () -> Unit,
+) {
+    val events by remember(model, checkInId) { model.cleaning(checkInId) }.collectAsStateWithLifecycle(null)
+    val saving = model.cleaningInProgress != null
     StationPage("Clean your boots", "Back to trail", onBack) {
         Text(
             if (source == StationSource.QR) "Station QR scanned" else "Demo station · Rehearsal",
@@ -133,11 +145,37 @@ internal fun StationInstructions(source: StationSource, onBack: () -> Unit) {
                 Text("Check the tread and keep loose debris in the tray.")
             }
         }
+        val recorded = events?.singleOrNull()
+        if (events == null) {
+            Text("Loading check-in…")
+        } else if (recorded == null) {
+            Button(
+                onClick = { model.recordCleaning(checkInId, source, sightingId) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !saving,
+                colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink),
+            ) { Text(if (saving) "Recording…" else "I cleaned my boots", fontWeight = FontWeight.Bold) }
+        } else {
+            Text(
+                "Cleaning recorded · Self-reported",
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleMedium,
+                color = Green,
+            )
+            Text(formatTimestamp(recorded.recordedAt))
+            Button(onClick = onReview, modifier = Modifier.fillMaxWidth()) { Text("Open ranger review") }
+        }
+        if (model.cleaningError == checkInId && recorded == null) {
+            Text(
+                "Could not record the cleaning. Tap I cleaned my boots to retry.",
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 
 @Composable
-private fun StationPage(
+internal fun StationPage(
     title: String,
     backLabel: String,
     onBack: () -> Unit,

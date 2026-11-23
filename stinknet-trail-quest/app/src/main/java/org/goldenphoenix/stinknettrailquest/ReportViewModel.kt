@@ -11,6 +11,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,6 +40,57 @@ data class ReportDraft(
 class ReportViewModel(private val app: Application) : AndroidViewModel(app) {
     private val store = SightingStore(app)
     val latest = store.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val sightings = store.sightings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    var cleaningInProgress by mutableStateOf<String?>(null)
+        private set
+    var cleaningError by mutableStateOf<String?>(null)
+        private set
+    var reviewInProgress by mutableStateOf(false)
+        private set
+    var reviewError by mutableStateOf<String?>(null)
+        private set
+
+    fun cleaning(checkInId: String): Flow<List<CleaningEvent>> = store.cleaning(checkInId)
+
+    internal fun recordCleaning(checkInId: String, source: StationSource, sightingId: String?) {
+        if (cleaningInProgress != null) return
+        cleaningInProgress = checkInId
+        cleaningError = null
+        viewModelScope.launch {
+            try {
+                store.recordCleaning(
+                    CleaningEvent(checkInId, DemoBootBrush.id, System.currentTimeMillis(), source.name, sightingId)
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                cleaningError = checkInId
+            } finally {
+                cleaningInProgress = null
+            }
+        }
+    }
+
+    fun clearReviewError() { reviewError = null }
+
+    internal fun review(id: String, status: ReviewStatus) {
+        if (reviewInProgress) return
+        reviewInProgress = true
+        clearReviewError()
+        viewModelScope.launch {
+            try {
+                store.review(id, status)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                reviewError = "Could not save the decision. Try again."
+            } finally {
+                reviewInProgress = false
+            }
+        }
+    }
 
     var draft by mutableStateOf(ReportDraft())
         private set
@@ -129,7 +181,7 @@ class ReportViewModel(private val app: Application) : AndroidViewModel(app) {
             accuracyMeters = location.accuracyMeters,
             locationSource = location.source,
             note = input.note.trim(),
-            createdAt = System.currentTimeMillis(),
+            createdAt = input.cameraPhoto?.lastModified()?.takeIf { it > 0 } ?: System.currentTimeMillis(),
         )
         viewModelScope.launch {
             try {

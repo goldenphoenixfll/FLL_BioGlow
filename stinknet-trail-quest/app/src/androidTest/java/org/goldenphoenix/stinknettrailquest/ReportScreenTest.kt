@@ -1,10 +1,12 @@
 package org.goldenphoenix.stinknettrailquest
 
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -56,8 +58,37 @@ class ReportScreenTest {
         rule.onNodeWithText("Use demo station").performScrollTo().performClick()
         rule.onNodeWithText("Clean your boots").assertIsDisplayed()
         rule.onNodeWithText("Demo station · Rehearsal").assertIsDisplayed()
-        rule.onNodeWithText("Back to trail").performClick()
-        rule.onNodeWithText("Back to report").performClick()
+        rule.onNodeWithText("I cleaned my boots").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Cleaning recorded · Self-reported").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.activityRule.scenario.recreate()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Cleaning recorded · Self-reported").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText("Cleaning recorded · Self-reported").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("I cleaned my boots").assertDoesNotExist()
+        rule.onNodeWithText("Open ranger review").performScrollTo().performClick()
+        rule.onNodeWithText("Local demo").assertIsDisplayed()
+        rule.onNodeWithText(note).performClick()
+        rule.onNodeWithText("Sample image").assertExists()
+        rule.onNodeWithText("Demo location", substring = true).assertExists()
+        rule.onNodeWithText("Verify sighting").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Verified").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText("Back to sightings").performScrollTo().performClick()
+        rule.onNodeWithText(note).assert(hasText("Verified")).performClick()
+        rule.onNodeWithText("Needs follow-up").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Reviewed ·", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+                rule.onAllNodesWithText("Needs follow-up").fetchSemanticsNodes().size == 2
+        }
+        rule.onNodeWithText("Back to sightings").performScrollTo().performClick()
+        rule.onNodeWithText(note).assert(hasText("Needs follow-up"))
+        rule.onNodeWithText("Back to station").performClick()
+        rule.onNodeWithText("Back to trail").performScrollTo().performClick()
+        rule.onNodeWithText("Back to report").performScrollTo().performClick()
         rule.onNodeWithText(note).performScrollTo().assertIsDisplayed()
     }
 }
