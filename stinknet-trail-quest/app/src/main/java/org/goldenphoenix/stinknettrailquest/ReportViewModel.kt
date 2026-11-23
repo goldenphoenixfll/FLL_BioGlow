@@ -1,0 +1,149 @@
+package org.goldenphoenix.stinknettrailquest
+
+import android.annotation.SuppressLint
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.UUID
+import kotlin.coroutines.resume
+
+data class ReportLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Float?,
+    val source: String,
+)
+
+data class ReportDraft(
+    val cameraPhoto: File? = null,
+    val samplePhoto: Boolean = false,
+    val location: ReportLocation? = null,
+    val note: String = "",
+) {
+    val ready: Boolean get() = (cameraPhoto != null || samplePhoto) && location != null
+}
+
+class ReportViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val store = SightingStore(app)
+    val latest = store.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    var draft by mutableStateOf(ReportDraft())
+        private set
+    var locating by mutableStateOf(false)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
+
+    fun setNote(note: String) { draft = draft.copy(note = note.take(250)) }
+
+    fun showMessage(message: String) { this.message = message }
+
+    fun acceptPhoto(file: File) {
+        draft.cameraPhoto?.delete()
+        draft = draft.copy(cameraPhoto = file, samplePhoto = false)
+        message = null
+    }
+
+    fun useSamplePhoto() {
+        draft.cameraPhoto?.delete()
+        draft = draft.copy(cameraPhoto = null, samplePhoto = true)
+        message = null
+    }
+
+    fun useDemoLocation() {
+        if (locating) return
+        draft = draft.copy(location = ReportLocation(33.3062, -111.8413, null, "DEMO"))
+        message = null
+    }
+
+    fun disableRehearsal() {
+        if (draft.samplePhoto) draft = draft.copy(samplePhoto = false)
+        if (draft.location?.source == "DEMO") draft = draft.copy(location = null)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun locate(precise: Boolean) {
+        if (locating || saving) return
+        locating = true
+        message = null
+        viewModelScope.launch {
+            try {
+                val fix = withTimeoutOrNull(12_000) {
+                    suspendCancellableCoroutine<ReportLocation?> { continuation ->
+                        val token = CancellationTokenSource()
+                        continuation.invokeOnCancellation { token.cancel() }
+                        val priority = if (precise) Priority.PRIORITY_HIGH_ACCURACY
+                            else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                        LocationServices.getFusedLocationProviderClient(app)
+                            .getCurrentLocation(priority, token.token)
+                            .addOnCompleteListener { task ->
+                                if (!continuation.isActive) return@addOnCompleteListener
+                                val location = if (task.isSuccessful) task.result else null
+                                continuation.resume(location?.let {
+                                    ReportLocation(it.latitude, it.longitude,
+                                        it.accuracy.takeIf { _ -> it.hasAccuracy() }, "DEVICE")
+                                })
+                            }
+                    }
+                }
+                if (fix != null) draft = draft.copy(location = fix)
+                else message = "No location fix. Check that location is on and retry, or choose a demo location."
+            } catch (error: SecurityException) {
+                message = "Location permission is unavailable. You can retry or use a demo location."
+            } finally {
+                locating = false
+            }
+        }
+    }
+
+    fun savedPhoto(name: String): File = store.photo(name)
+
+    fun save() {
+        val input = draft
+        val location = input.location ?: return
+        if (!input.ready || saving || locating) return
+        saving = true
+        message = null
+        val id = UUID.randomUUID().toString()
+        val sighting = Sighting(
+            id = id,
+            photoName = input.cameraPhoto?.let { "$id.jpg" },
+            photoSource = if (input.samplePhoto) "SAMPLE" else "CAMERA",
+            latitude = location.latitude,
+            longitude = location.longitude,
+            accuracyMeters = location.accuracyMeters,
+            locationSource = location.source,
+            note = input.note.trim(),
+            createdAt = System.currentTimeMillis(),
+        )
+        viewModelScope.launch {
+            try {
+                store.save(sighting, input.cameraPhoto)
+                input.cameraPhoto?.delete()
+                draft = ReportDraft()
+                message = "Sighting saved on this device."
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                message = "Could not save the sighting. Your draft is still here. Try again."
+            } finally {
+                saving = false
+            }
+        }
+    }
+}
