@@ -6,12 +6,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
@@ -63,6 +66,8 @@ class ReportScreenTest {
             rule.onAllNodesWithText("Cleaning recorded · Self-reported").fetchSemanticsNodes().isNotEmpty()
         }
         rule.activityRule.scenario.recreate()
+        rule.onNodeWithText("Clean your boots").assertExists()
+        rule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 500f) }
         rule.waitUntil(5_000) {
             rule.onAllNodesWithText("Cleaning recorded · Self-reported").fetchSemanticsNodes().isNotEmpty()
         }
@@ -70,7 +75,7 @@ class ReportScreenTest {
         rule.onNodeWithText("I cleaned my boots").assertDoesNotExist()
         rule.onNodeWithText("Open ranger review").performScrollTo().performClick()
         rule.onNodeWithText("Local demo").assertIsDisplayed()
-        rule.onNodeWithText(note).performClick()
+        rule.onNodeWithText(note).assert(hasText("Demo location · 33.30620, -111.84130")).performClick()
         rule.onNodeWithText("Sample image").assertExists()
         rule.onNodeWithText("Demo location", substring = true).assertExists()
         rule.onNodeWithText("Verify sighting").performScrollTo().performClick()

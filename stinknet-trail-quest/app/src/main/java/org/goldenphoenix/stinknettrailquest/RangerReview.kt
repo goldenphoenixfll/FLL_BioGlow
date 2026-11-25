@@ -3,9 +3,11 @@ package org.goldenphoenix.stinknettrailquest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -70,11 +72,21 @@ internal fun RangerReview(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Paper),
                 ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Possible stinknet", style = MaterialTheme.typography.titleMedium, color = Green)
-                        Text(ReviewStatus.labelFor(sighting.status), fontWeight = FontWeight.SemiBold)
-                        Text(formatTimestamp(sighting.createdAt))
-                        if (sighting.note.isNotBlank()) Text(sighting.note, maxLines = 2)
+                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val photo = sighting.photoName?.let(model::savedPhoto)
+                        if (photo != null) {
+                            PhotoPreview(photo, sample = false, modifier = Modifier.size(72.dp), maxImageSize = 320)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Possible stinknet", style = MaterialTheme.typography.titleMedium, color = Green)
+                            Text(ReviewStatus.labelFor(sighting.status), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                locationLine(sighting.latitude, sighting.longitude, sighting.accuracyMeters, sighting.locationSource),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(formatTimestamp(sighting.createdAt))
+                            if (sighting.note.isNotBlank()) Text(sighting.note, maxLines = 2)
+                        }
                     }
                 }
             }

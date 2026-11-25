@@ -20,7 +20,7 @@ Gradle resolves the first build's dependencies from Google Maven and Maven Centr
    Rehearsal mode while drafting to verify that these inputs are cleared.
 
 The device stores reports and camera photos locally. The sample image is an
-illustration. **Possible stinknet** is a report category chosen for this app.
+illustration. For a camera capture, the app runs a demo classifier on the phone and displays a photo suggestion. The ranger makes the review decision. See the [demo model notes](docs/stinknet-model.md) for the training data and holdout results.
 The most recent report remains available under **Latest saved sighting**.
 
 ## Find and check in at the demo station
@@ -28,11 +28,13 @@ The most recent report remains available under **Latest saved sighting**.
 1. Open **Trail** on the report screen, or choose **Find the station** below a saved sighting.
 2. Follow the illustrated route on the offline demo map.
 3. Open **Scan station QR** and scan the [printable Demo Boot Brush sign](docs/demo-boot-brush-qr.pdf).
-4. Verify **Clean your boots** opens with **Station QR scanned**. Try an unrelated QR code to verify that it is rejected and **Retry** returns to scanning.
+4. Verify **Clean your boots** opens with **Station QR scanned**. Try an unrelated QR code to verify that it is rejected while the camera continues scanning. Then aim at the station sign again. Use **Retry** if the camera or scanner reports an error.
 5. For the camera-free path, enable **Rehearsal mode** on the report screen, then choose **Use demo station** on the trail screen. The resulting instructions show **Demo station · Rehearsal**.
 
 6. Brush both soles over the tray and tap **I cleaned my boots**. Confirm the screen shows **Cleaning recorded · Self-reported**. Returning from review to the same check-in retains the receipt. A new scan or demo station selection starts a new check-in.
-7. Choose **Open ranger review**, tap the original sighting, and verify the photo, coordinates, and source labels. Choose **Verify sighting** or **Needs follow-up**. Return to the list to see the updated badge. Reopen the app and select **Review** to confirm that the decision persists.
+7. Choose **Open ranger review** and check the list for coordinates and a thumbnail for each camera photo. Tap the original sighting for its photo, coordinates, and source labels. Choose **Verify sighting** or **Needs follow-up**. Return to the list to see the updated badge. Reopen the app and select **Review** to confirm that the decision persists.
+
+The station QR contains an in-app station ID. Scan it at the station to open the cleaning workflow. The map is a demo illustration. A real station directory and external directions would require verified station coordinates.
 
 The top-level **Trail** action supports cleaning without a sighting. Opening the trail from **Find the station** on a saved sighting associates its ID with the cleaning. Both flows work locally. Use airplane mode and Rehearsal mode to practice without camera or location permissions.
 

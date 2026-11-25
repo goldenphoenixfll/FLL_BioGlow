@@ -81,7 +81,7 @@ internal fun FindStationScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Paper)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(DemoBootBrush.name, color = Green, style = MaterialTheme.typography.titleLarge)
-                Text("Follow the green trail to the station. Scan the sign when you arrive.")
+                Text("Follow the illustrated route. When you arrive, scan the station sign to check in and see cleaning instructions.")
             }
         }
 

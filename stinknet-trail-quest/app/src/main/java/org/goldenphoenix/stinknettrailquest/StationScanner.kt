@@ -46,6 +46,7 @@ import java.util.concurrent.Executor
 internal fun StationScanner(onClose: () -> Unit, onValidCode: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
+    var needsRetry by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Scan station QR") },
@@ -53,31 +54,43 @@ internal fun StationScanner(onClose: () -> Unit, onValidCode: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 key(attempt) {
                     StationCameraPreview(
-                        onRead = { codes ->
-                            if (DemoBootBrush.payload in codes) onValidCode()
-                            else error = "This QR code is not registered. Scan the Demo Boot Brush sign."
+                        onValidCode = onValidCode,
+                        onUnknownCode = { error = "Code not recognized. Aim at the Demo Boot Brush sign." },
+                        onError = {
+                            error = it
+                            needsRetry = true
                         },
-                        onError = { error = it },
                     )
                 }
                 Text(
-                    error ?: "Point the camera at the station’s printed QR code.",
+                    error ?: "Center the Demo Boot Brush QR code to check in and open cleaning instructions.",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         },
         confirmButton = {
-            if (error != null) TextButton(onClick = { error = null; attempt++ }) { Text("Retry") }
+            if (needsRetry) {
+                TextButton(onClick = {
+                    error = null
+                    needsRetry = false
+                    attempt++
+                }) { Text("Retry") }
+            }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
     )
 }
 
 @Composable
-private fun StationCameraPreview(onRead: (List<String>) -> Unit, onError: (String) -> Unit) {
+private fun StationCameraPreview(
+    onValidCode: () -> Unit,
+    onUnknownCode: () -> Unit,
+    onError: (String) -> Unit,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val currentRead by rememberUpdatedState(onRead)
+    val currentValid by rememberUpdatedState(onValidCode)
+    val currentUnknown by rememberUpdatedState(onUnknownCode)
     val currentError by rememberUpdatedState(onError)
     val controller = remember(context) {
         LifecycleCameraController(context).apply {
@@ -89,7 +102,9 @@ private fun StationCameraPreview(onRead: (List<String>) -> Unit, onError: (Strin
     DisposableEffect(controller, owner) {
         val executor = ContextCompat.getMainExecutor(context)
         val reader = StationQrReader(
-            executor, onRead = { currentRead(it) },
+            executor,
+            onValidCode = { currentValid() },
+            onUnknownCode = { currentUnknown() },
             onError = { currentError("QR scanning failed. Tap Retry to start again.") },
         )
         var active = true
@@ -138,7 +153,8 @@ private fun StationCameraPreview(onRead: (List<String>) -> Unit, onError: (Strin
 // open until ML Kit has finished reading it, even if the dialog is dismissed.
 private class StationQrReader(
     private val executor: Executor,
-    private val onRead: (List<String>) -> Unit,
+    private val onValidCode: () -> Unit,
+    private val onUnknownCode: () -> Unit,
     private val onError: () -> Unit,
 ) : ImageAnalysis.Analyzer {
     private val scanner: BarcodeScanner = BarcodeScanning.getClient(
@@ -168,10 +184,12 @@ private class StationQrReader(
                     if (disposed) {
                         scanner.close()
                     } else if (result.isSuccessful) {
-                        val codes = result.result.mapNotNull { it.rawValue }
-                        if (codes.isNotEmpty()) {
+                        val codes = result.result
+                        if (codes.any { it.rawValue == DemoBootBrush.payload }) {
                             finished = true
-                            onRead(codes)
+                            onValidCode()
+                        } else if (codes.isNotEmpty()) {
+                            onUnknownCode()
                         }
                     } else {
                         finished = true

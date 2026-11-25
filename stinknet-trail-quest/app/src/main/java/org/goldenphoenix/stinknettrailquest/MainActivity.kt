@@ -270,6 +270,14 @@ private fun ReportScreen(
                 }
             }
             Text("Possible stinknet", style = MaterialTheme.typography.titleMedium, color = Green)
+            draft.photoSuggestion?.let { suggestion ->
+                Text(
+                    suggestion.label,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text("A ranger can review the photo to check the plant ID.", style = MaterialTheme.typography.bodySmall)
             Text(
                 draft.location?.let { locationLine(it.latitude, it.longitude, it.accuracyMeters, it.source) }
                     ?: "Add the location of the sighting.",
@@ -323,20 +331,31 @@ private fun ReportScreen(
 }
 
 @Composable
-internal fun PhotoPreview(file: File?, sample: Boolean) {
-    var image by remember(file) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(file) {
+internal fun PhotoPreview(
+    file: File?,
+    sample: Boolean,
+    modifier: Modifier = Modifier.fillMaxWidth().height(140.dp),
+    maxImageSize: Int = 1200,
+) {
+    var image by remember(file, maxImageSize) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(file, maxImageSize) {
         image = file?.let {
             withContext(Dispatchers.IO) {
                 runCatching {
                     ImageDecoder.decodeBitmap(ImageDecoder.createSource(it)) { decoder, info, _ ->
-                        if (maxOf(info.size.width, info.size.height) > 1200) decoder.setTargetSampleSize(3)
+                        val longestSide = maxOf(info.size.width, info.size.height)
+                        if (longestSide > maxImageSize) {
+                            val scale = maxImageSize.toDouble() / longestSide
+                            decoder.setTargetSize(
+                                (info.size.width * scale).toInt().coerceAtLeast(1),
+                                (info.size.height * scale).toInt().coerceAtLeast(1),
+                            )
+                        }
                     }.asImageBitmap()
                 }.getOrNull()
             }
         }
     }
-    val modifier = Modifier.fillMaxWidth().height(140.dp)
     if (sample) {
         Image(painterResource(R.drawable.sample_plant), "Illustrative sample plant", modifier,
             contentScale = ContentScale.Crop)

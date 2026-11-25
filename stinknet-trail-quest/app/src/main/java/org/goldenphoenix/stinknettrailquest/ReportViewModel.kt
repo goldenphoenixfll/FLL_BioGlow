@@ -11,11 +11,14 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.UUID
@@ -33,12 +36,14 @@ data class ReportDraft(
     val samplePhoto: Boolean = false,
     val location: ReportLocation? = null,
     val note: String = "",
+    val photoSuggestion: PlantSuggestion? = null,
 ) {
     val ready: Boolean get() = (cameraPhoto != null || samplePhoto) && location != null
 }
 
 class ReportViewModel(private val app: Application) : AndroidViewModel(app) {
     private val store = SightingStore(app)
+    private var classificationJob: Job? = null
     val latest = store.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val sightings = store.sightings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -106,14 +111,28 @@ class ReportViewModel(private val app: Application) : AndroidViewModel(app) {
     fun showMessage(message: String) { this.message = message }
 
     fun acceptPhoto(file: File) {
+        classificationJob?.cancel()
         draft.cameraPhoto?.delete()
-        draft = draft.copy(cameraPhoto = file, samplePhoto = false)
+        draft = draft.copy(cameraPhoto = file, samplePhoto = false, photoSuggestion = PlantSuggestion.CHECKING)
         message = null
+        classificationJob = viewModelScope.launch {
+            val suggestion = try {
+                withContext(Dispatchers.IO) { StinknetClassifier.classify(app, file) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                PlantSuggestion.UNAVAILABLE
+            } catch (error: LinkageError) {
+                PlantSuggestion.UNAVAILABLE
+            }
+            if (draft.cameraPhoto == file) draft = draft.copy(photoSuggestion = suggestion)
+        }
     }
 
     fun useSamplePhoto() {
+        classificationJob?.cancel()
         draft.cameraPhoto?.delete()
-        draft = draft.copy(cameraPhoto = null, samplePhoto = true)
+        draft = draft.copy(cameraPhoto = null, samplePhoto = true, photoSuggestion = null)
         message = null
     }
 
