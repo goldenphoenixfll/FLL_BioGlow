@@ -1,0 +1,4 @@
+node_modules/
+public/model/tflite_web_api_*
+
+dist/
