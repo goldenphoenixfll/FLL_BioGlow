@@ -12,7 +12,7 @@ from robot import (
 from runs import RUNS
 
 
-hub.system.set_stop_button(Button.BLUETOOTH)
+hub.system.set_stop_button((Button.CENTER, Button.BLUETOOTH))
 
 
 def choose_run():

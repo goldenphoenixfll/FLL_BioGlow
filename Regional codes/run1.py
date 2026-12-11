@@ -24,7 +24,7 @@ def run1(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     drive_base.straight(distance=-300)
     attachment_back.run_angle(speed=800, rotation_angle=-300)
     # 50 mm remains at the shared default speed.
-    drive_base.straight(distance=50)
+    drive_base.straight(distance=90)
     drive_base.turn(angle=-90)
     # 800 mm: faster profile for the long straight move.
     drive_base.settings(straight_speed=900, straight_acceleration=1000)
