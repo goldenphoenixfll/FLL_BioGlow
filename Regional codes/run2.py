@@ -5,6 +5,7 @@ def run2(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     drive_base = robot
     attachment_back = attachment_motor_right
     attachment_front = attachment_motor_left
+    hub.display.char("R")
     # The main program starts here.
     drive_base.settings(straight_speed=500)
     drive_base.straight(720)
@@ -19,7 +20,8 @@ def run2(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     # Do the cane mission.
     drive_base.turn(-135)
     drive_base.settings(straight_speed=400)
-    drive_base.straight(-90)
+    # approach the cane with the front attachment.
+    drive_base.straight(-110)
     drive_base.settings(straight_speed=220)
     # Lift the cane with the front attachment.
     attachment_front.run_angle(speed=500, rotation_angle=-100)
