@@ -51,3 +51,13 @@ The receiver validates required fields, serializes writes with a lock, deduplica
 
 ## Verification
 JavaScript syntax and whitespace checks; mobile and desktop visual inspection; actual remote model inference using sample and uploaded photo; survey required fields, local save and reload persistence, expected 100% interest and +3.0 change for a disposable test, CSV download and test cleanup. Sample result: 66.7% stinknet / 33.3% nonstinknet. Physical camera capture still needs device testing. Google Forms receiver delivery was subsequently verified as described above. The single sample is not an accuracy evaluation.
+
+## Shared visit counter
+The footer shows a shared aggregate visit count, starting December 14, 2026. `visits.js` calls the existing Apps Script endpoint. Add `backend/Visits.gs` to the same project and deploy a new version when updating its server code. It uses Script Properties WEBSITE_VISITS and WEBSITE_VISITS_SINCE, protected by a script lock, independently of survey responses.
+
+A visit is a browser tab session, not a verified unique person. Session storage suppresses increments on reload in that tab; blocked storage, separate tabs/devices, reopened sessions, automated requests, and bots can inflate counts. It is a simple outreach indicator, not audited analytics. No visitor identifier, name, location, or photo is sent to the counter or stored by its code; Google handles ordinary web request metadata. The fixed-callback public response includes only count and start date. Failure displays Unavailable rather than a fake total. Counts begin at installation and include verification visits; older visits cannot be recovered.
+
+Verified: a separate tab advanced the total from 1 to 2, and reloading the original tab displayed 2 without another increment. Backend checks covered reads, increments, start date, and lock release.
+
+## Team branding
+The user-supplied `golen_phoenix_logo.png` is preserved as `assets/golden-phoenix-original.png`. Inline SVG viewports display the phoenix emblem and the original Golden Phoenix wordmark beside one another in the header and footer. This preserves the exact artistic lettering from the logo without substituting an unverified font. Accessible link labels identify Golden Phoenix FLL Team #61064.
