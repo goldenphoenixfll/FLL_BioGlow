@@ -11,8 +11,9 @@ from robot import (
 )
 from runs import RUNS
 
+from pybricks.parameters import Button
 
-hub.system.set_stop_button((Button.CENTER, Button.BLUETOOTH))
+hub.system.set_stop_button((Button.BLUETOOTH))
 
 
 def choose_run():
