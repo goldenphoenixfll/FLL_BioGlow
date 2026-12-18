@@ -1,4 +1,4 @@
-from pybricks.tools import wait
+from pybricks.tools import StopWatch, wait
 
 def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_motor_right):
     drive_base_ = robot
@@ -13,6 +13,16 @@ def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
         else:
             drive_base_.settings(straight_speed=250, straight_acceleration=500)
         drive_base_.straight(distance)
+
+    def move_front_attachment(speed, rotation_angle, timeout_ms=2000):
+        # Monitor the move so a jam cannot block the rest of the run.
+        timer = StopWatch()
+        attachment_front.run_angle(speed, rotation_angle, wait=False)
+        while not attachment_front.done():
+            if attachment_front.stalled() or timer.time() >= timeout_ms:
+                attachment_front.brake()
+                return
+            wait(10)
 
     drive_straight(675)
     drive_base_.turn(90)
@@ -36,7 +46,7 @@ def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     # lower the arm to pick up the roots
     attachment_front.run_angle(100, 130)
     # move to the roots
-    drive_straight(115)
+    drive_straight(105)
     attachment_front.control.limits(speed=1050, acceleration=2000)
     # up the arm to pick up the roots
     #attachment_front.run_angle(1000, -90)
@@ -44,9 +54,9 @@ def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     #attachment_front.run_angle(500, 50)
     wait(100)
     # up the arm again
-    attachment_front.run_angle(speed=1050, rotation_angle=-350)
+    move_front_attachment(speed=1050, rotation_angle=-350)
     # lower the arm
-    attachment_front.run_angle(speed=500, rotation_angle=270)
+    move_front_attachment(speed=500, rotation_angle=280)
     # lucky leaves
     drive_straight(-50)
     # left turn to go to the lucky leaves
