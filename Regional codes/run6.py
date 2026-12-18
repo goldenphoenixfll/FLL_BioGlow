@@ -34,7 +34,7 @@ def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     # go straight to the vine
     drive_straight(50)
     # up the arm to pick up the vine
-    attachment_front.run_angle(500, -120)
+    move_front_attachment(speed=500, rotation_angle=-120)
     # move back to release the vine
     drive_straight(-80)
     # reaching roots.
@@ -56,7 +56,7 @@ def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     # up the arm again
     move_front_attachment(speed=1050, rotation_angle=-350)
     # lower the arm
-    move_front_attachment(speed=500, rotation_angle=280)
+    move_front_attachment(speed=500, rotation_angle=300)
     # lucky leaves
     drive_straight(-50)
     # left turn to go to the lucky leaves
