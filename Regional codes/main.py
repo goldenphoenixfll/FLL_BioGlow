@@ -16,11 +16,15 @@ from pybricks.parameters import Button
 hub.system.set_stop_button((Button.BLUETOOTH))
 
 
-def choose_run():
+def choose_run(selected_run_number=1):
     if not RUNS:
         raise ValueError("Add at least one run to runs.py")
 
-    run_number = hub_menu(*range(1, len(RUNS) + 1))
+    # Start on the suggested run while keeping the run numbers in cyclic order.
+    run_numbers = list(range(1, len(RUNS) + 1))
+    start = selected_run_number - 1
+    run_numbers = run_numbers[start:] + run_numbers[:start]
+    run_number = hub_menu(*run_numbers)
     return run_number, RUNS[run_number - 1]
 
 
@@ -51,6 +55,8 @@ def run_selected(run_number, run_program):
     hub.speaker.beep(880, 250)
 
 
+selected_run_number = 1
 while True:
-    selected_run_number, selected_run = choose_run()
+    selected_run_number, selected_run = choose_run(selected_run_number)
     run_selected(selected_run_number, selected_run)
+    selected_run_number = selected_run_number % len(RUNS) + 1
