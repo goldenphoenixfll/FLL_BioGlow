@@ -55,17 +55,21 @@ def run6(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     wait(100)
     # up the arm again
     move_front_attachment(speed=1050, rotation_angle=-350)
-    # lower the arm
-    move_front_attachment(speed=500, rotation_angle=300)
     # lucky leaves
     drive_straight(-50)
+    # lower the arm
+    wait(100)
+    move_front_attachment(speed=400, rotation_angle=400)
+        # up the arm again
+    wait(100)
+    move_front_attachment(speed=600, rotation_angle=-110)
     # left turn to go to the lucky leaves
     drive_base_.turn(-45)
     wait(500)
-    drive_straight(130)
+    drive_straight(180)
     # pick up the lucky leaves
     attachment_front.run_angle(500, -300)
-    drive_straight(-130)
+    drive_straight(-160)
     drive_base_.turn(-135)
     # Drive back to home at full straight-line speed.
     drive_base_.settings(straight_speed=1000, straight_acceleration=1500)
