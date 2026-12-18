@@ -11,7 +11,13 @@ def run3(hub, robot, left_motor, right_motor, attachment_motor_left, attachment_
     drive_base.straight(300)
     attachment_front.run_angle(500, 250)
     wait(100)
-    drive_base.straight(-100)
+    # Back away slowly through the resistance, then restore the drive settings.
+    previous_settings = drive_base.settings()
+    drive_base.settings(straight_speed=100, straight_acceleration=200)
+    try:
+        drive_base.straight(-100)
+    finally:
+        drive_base.settings(*previous_settings)
     wait(100)
     attachment_front.run_angle(500, -360)
     # go back to home
